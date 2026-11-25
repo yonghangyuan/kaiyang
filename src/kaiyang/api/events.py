@@ -1,16 +1,11 @@
-"""开阳 (Kaiyang) — 事件 & 情报 API。"""
+"""开阳 (Kaiyang) — 事件 & 情报 API（S2：数据访问走 storage.repos）。"""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
-from sqlalchemy import select, func, text
-
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from ..db import async_session
-from ..models import IntelItem, Event, Issue, Source
+from ..storage.repos import events as repo
 from .services import pipeline_service
 
 router = APIRouter(prefix="/api", tags=["events"])
@@ -24,20 +19,9 @@ async def list_intel(
     country_code: str | None = None,
 ):
     """列出原始情报条目。"""
-    async with async_session() as db:
-        q = select(IntelItem)
-        if source_id:
-            q = q.where(IntelItem.source_id == source_id)
-        if country_code:
-            q = q.where(IntelItem.country_code == country_code)
-        q = q.order_by(IntelItem.published_at.desc()).offset(offset).limit(limit)
-
-        result = await db.execute(q)
-        items = result.scalars().all()
-
-        count_result = await db.execute(select(func.count(IntelItem.id)))
-        total = count_result.scalar()
-
+    total, items = await repo.list_intel(
+        limit=limit, offset=offset, source_id=source_id, country_code=country_code
+    )
     return {
         "total": total,
         "limit": limit,
@@ -71,37 +55,7 @@ async def latest_intel(
       交错输出（A1→B1→C1→A2→B2…）——任何一段滚动都不会被单一高产源
       （如 TASS）霸屏，中文低产源获得等量露出位。
     """
-    from ..models import Source
-
-    # 候选池按源配额拉取（窗口函数 row_number）——不能用全局 limit 截断：
-    # GDELT 一批 50 条会霸占整个时间窗口，其他源根本进不了候选池，
-    # 轮转就退化成单源。
-    from sqlalchemy import func as sa_func
-
-    rn = (
-        select(
-            IntelItem.id.label("iid"),
-            sa_func.row_number().over(
-                partition_by=IntelItem.source_id,
-                order_by=IntelItem.published_at.desc(),
-            ).label("rn"),
-        )
-        .where(IntelItem.published_at.isnot(None))
-        .subquery()
-    )
-
-    async with async_session() as db:
-        result = await db.execute(
-            select(IntelItem, Source.name)
-            .join(rn, IntelItem.id == rn.c.iid)
-            .join(Source, IntelItem.source_id == Source.id)
-            .where(
-                rn.c.rn <= per_source,  # 每源最多 per_source 条进候选
-                ~Source.type.in_(("analysis",)),
-            )
-            .order_by(IntelItem.published_at.desc())
-        )
-        rows = result.all()
+    rows = await repo.latest_rows(per_source)
 
     # 按源分桶（保持时间倒序，每桶已 ≤ per_source）
     # 指纹去重（2026-09-02）: 库里历史遗留的同指纹条目在展示层过滤——
@@ -155,20 +109,13 @@ class IntelSearchRequest(BaseModel):
 @router.post("/intel/search")
 async def search_intel(req: IntelSearchRequest):
     """关键词搜索情报条目（简单 SQL LIKE，Phase 2 升级 FTS5）。"""
-    async with async_session() as db:
-        q = select(IntelItem).where(
-            (IntelItem.title.contains(req.keyword)) |
-            (IntelItem.content.contains(req.keyword))
-        ).order_by(IntelItem.published_at.desc()).limit(req.limit)
-
-        result = await db.execute(q)
-        items = result.scalars().all()
-
+    items = await repo.search_intel(req.keyword, req.limit)
     return {
         "keyword": req.keyword,
         "count": len(items),
         "items": [
-            {"id": i.id, "title": i.title, "url": i.url, "published_at": i.published_at.isoformat() if i.published_at else None}
+            {"id": i.id, "title": i.title, "url": i.url,
+             "published_at": i.published_at.isoformat() if i.published_at else None}
             for i in items
         ],
     }
@@ -182,19 +129,9 @@ async def list_events(
     min_severity: int = 0,
 ):
     """列出事件。"""
-    async with async_session() as db:
-        q = select(Event)
-        if event_type:
-            q = q.where(Event.event_type == event_type)
-        if country_code:
-            q = q.where(Event.country_code == country_code)
-        if min_severity > 0:
-            q = q.where(Event.severity >= min_severity)
-        q = q.order_by(Event.time_start.desc()).limit(limit)
-
-        result = await db.execute(q)
-        events = result.scalars().all()
-
+    events = await repo.list_events(
+        limit=limit, event_type=event_type, country_code=country_code, min_severity=min_severity
+    )
     return {
         "count": len(events),
         "events": [
@@ -228,22 +165,9 @@ async def intel_feed(
     country: str | None = None, source_type: str | None = None,
 ):
     """实时情报流——LIVE 标签默认视图。"""
-    async with async_session() as db:
-        q = select(IntelItem).order_by(IntelItem.published_at.desc())
-        if country:
-            q = q.where(IntelItem.country_code == country)
-        if source_type:
-            q = q.where(IntelItem.source_id.in_(
-                select(Source.id).where(Source.type == source_type)
-            ))
-        q = q.offset(offset).limit(limit)
-        result = await db.execute(q)
-        items = result.scalars().all()
-
-        total = await db.scalar(
-            select(func.count(IntelItem.id))
-        )
-
+    total, items = await repo.feed(
+        limit=limit, offset=offset, country=country, source_type=source_type
+    )
     return {
         "total": total, "limit": limit, "offset": offset,
         "items": [
@@ -263,30 +187,24 @@ async def intel_feed(
 @router.get("/events/{event_id}/items")
 async def get_event_items(event_id: str):
     """获取事件关联的原始情报条目。"""
-    async with async_session() as db:
-        result = await db.execute(select(Event).where(Event.id == event_id))
-        event = result.scalar_one_or_none()
-        if not event:
-            raise HTTPException(404, f"Event {event_id} not found")
+    event = await repo.get_event(event_id)
+    if not event:
+        raise HTTPException(404, f"Event {event_id} not found")
 
-        items = []
-        if event.source_items:
-            item_result = await db.execute(
-                select(IntelItem).where(IntelItem.id.in_(event.source_items))
-            )
-            for item in item_result.scalars():
-                items.append({
-                    "id": item.id, "title": item.title, "url": item.url,
-                    "source_id": item.source_id,
-                    "published_at": item.published_at.isoformat() if item.published_at else None,
-                })
-
+    items = await repo.items_by_ids(list(event.source_items or []))
     return {
         "event_id": event_id,
         "event_title": event.title,
         "importance": event.severity,
         "item_count": len(items),
-        "items": items,
+        "items": [
+            {
+                "id": item.id, "title": item.title, "url": item.url,
+                "source_id": item.source_id,
+                "published_at": item.published_at.isoformat() if item.published_at else None,
+            }
+            for item in items
+        ],
     }
 
 
