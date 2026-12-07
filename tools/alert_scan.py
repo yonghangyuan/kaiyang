@@ -23,6 +23,7 @@ from kaiyang.pipeline.alerting import (  # noqa: E402
     scan,
     worst_severity,
 )
+from kaiyang.pipeline.topic_metrics import evaluate_thresholds, mei_yi_metrics  # noqa: E402
 
 DB = ROOT / "kaiyang.db"
 BRIEFS = ROOT / "reports" / "briefs"
@@ -48,6 +49,11 @@ def main() -> int:
 
     ok = _service_ok(args.port)
     alerts = scan(DB, BRIEFS, service_ok=ok)
+    # W3: 专题阈值告警（美伊/霍尔木兹）
+    try:
+        alerts += evaluate_thresholds(mei_yi_metrics(DB))
+    except Exception:
+        pass
     added = record_alerts(alerts, ALERTS)
     payload = {
         "service_ok": ok,

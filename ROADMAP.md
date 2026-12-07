@@ -174,3 +174,8 @@
 - [x] **测试**：2 个 topic_metrics 单测（最小 schema）
 - [ ] **周报自动生成**（下一刀）
 - [ ] **阈值告警接入 alert_scan / 定时生成看板**（下一刀）
+
+- [x] **自动周报（2026-12-07）**：`pipeline/weekly_report.py` + `tools/weekly_report.py` → `reports/weekly/YYYY-Www.{md,json}`；Top 事件只取情报类；含链增量/美伊指标/阈值/源健康/缺口
+- [x] **阈值告警接入**：`alert_scan.py` 合并美伊专题阈值（油轮≥3/基地类≥2/待批≥10/链 24h≥3）；实测 2 条新告警
+- [x] **每日产物调度**：`kaiyang_brief.ps1` 现在每天生成专题看板 + 因果图，周一生成周报（实测 34s 全流程）
+- [x] **产物**：`reports/topics/`（看板、因果图）、`reports/weekly/2026-W50.{md,json}`（6698 条/565 事件/5 段缺口）
