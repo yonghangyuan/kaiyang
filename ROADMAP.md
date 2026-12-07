@@ -120,11 +120,28 @@
 > 详见 `analysis/modularity-audit-2026-11-24.md`（含依赖矩阵、长函数清单、目标架构与验收度量）。
 > 当前结论: 开阳不缺模块，缺的是"入口层收敛 + 接口层不越级摸库 + 脚本薄壳化"。
 
-- [ ] **S1** 拆 `main.py`（1-2h，低风险）：app factory + `interface/http/static.py` + `seeds/default_sources.py`
-- [ ] **S2** 为 issues/events/watch/search 建 repository，API 层去掉 61 处直连 `async_session`（1-2 天）
+- [x] **S1** 拆 `main.py`（2026-12-07 合并入 main）：app factory + `interface/http/static.py` + `seeds/bootstrap.py`；`main.py` 797→50 行
+- [x] **S2（events/intel 域）** 2026-12-07：`storage/repos/events.py` + 6 个合同测试；`api/events.py` 去掉直连 session（其余域待迁移）
+- [ ] **S2（issues/watch/search 域）** 继续迁移（下一刀）
 - [ ] **S3** 统一 taxonomy（11 类 + 版本 + 置信度），规则/AI/本地分类共用（1 天）
 - [ ] **S4** `tools/` 薄壳化：`daily_brief`→`services/briefing`、`classify_local`→`services/classify`（1-1.5 天）
 - [ ] **S5** MCP 与 REST 同源：registry 由 service schema 生成，`_dispatch_tool` 拆表；加 import-linter/ruff（2 天）
 
 验收: `main.py`<200 行 / `api/*` 直连 session=0 / `tools/*` 无 `sqlite3.connect` / 长函数(>80行)≤5 / `services` 覆盖≥70% / 测试 277+ 全绿。
 不动的部分: `sources` 插件层、`approval/discipline` 流程、`models/db` 基础层、种子数据（只挪位置）。
+
+---
+
+## W1 执行记录 — 2026-12-07（统一仓库与门禁）
+
+> 目标: 收口分叉、可回滚、可验证。备份标签 `pre-w1-merge`（70917d9）。
+
+- [x] **合并 S1+直播修复+S2 到 main**：fast-forward 到 `ac3a4d9`；生产 8721 重启后 `/live` 直播恢复（CCTV-13/1/12 HLS），`/live/tv/cctv13hd.m3u8` 返回 EXTM3U
+- [x] **worktree 替代副本**：`F:\kaiyang-dev`（分支 `dev/main`）承接后续开发；`F:\kaiyang-modular` 仅作备份，不再提交
+- [x] **测试**：源仓库 `pytest tests -q` → **283 passed**（含 S2 合同测试）
+- [x] **本地 CI 门禁**：`tools/ci_check.ps1`（pytest + app import，62s 通过）；`core.hooksPath=.githooks`，push 前自动跑测试（`SKIP_CI=1` 可绕过）
+- [x] **清空 pending**：17 → 0（16 条批准入链、1 条重复驳回）；美伊事件链 **55 → 71** 节点
+- [x] **Git**：GitHub main 已同步；`pre-w1-merge` 标签保留回滚点。Gitee 仍因 token 过期未推（落后 17+ 提交）
+
+**事件记录（诚实）**：合并冒烟时父 shell 残留 `KAIYANG_DATABASE_URL` 指向临时库，导致 8721 曾短暂误用空库约 2 分钟；发现 `/api/findings` 404 后立即定位、停服、删除冒烟库、用真实库重启。真实库无数据丢失（误写库仅含 2 分钟抓取，抓取器会重新抓取），后续冒烟统一显式清理 env。
+

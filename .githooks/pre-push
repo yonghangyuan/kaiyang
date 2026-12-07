@@ -1,0 +1,19 @@
+#!/bin/sh
+# 开阳 pre-push 门禁（W1）：push 前跑全量测试；SKIP_CI=1 可临时跳过。
+if [ "$SKIP_CI" = "1" ]; then
+  echo "[ci] skipped by SKIP_CI=1"
+  exit 0
+fi
+
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT" || exit 1
+export PYTHONPATH="$ROOT/src"
+PY="${PYTHON:-python}"
+
+echo "[ci] pre-push: pytest"
+"$PY" -m pytest tests -q
+if [ $? -ne 0 ]; then
+  echo "[ci] pytest failed — push blocked (SKIP_CI=1 to bypass)"
+  exit 1
+fi
+echo "[ci] ok"
