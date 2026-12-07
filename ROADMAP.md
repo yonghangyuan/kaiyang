@@ -145,3 +145,15 @@
 
 **事件记录（诚实）**：合并冒烟时父 shell 残留 `KAIYANG_DATABASE_URL` 指向临时库，导致 8721 曾短暂误用空库约 2 分钟；发现 `/api/findings` 404 后立即定位、停服、删除冒烟库、用真实库重启。真实库无数据丢失（误写库仅含 2 分钟抓取，抓取器会重新抓取），后续冒烟统一显式清理 env。
 
+
+---
+
+## W2 执行记录 — 2026-12-07
+
+- [x] **数据缺口监控**：`pipeline/gap_monitor.py` + `tools/gap_log.py`；近 7 天实测 5 段断档（最长 54h），落盘 `reports/gaps.jsonl`
+- [x] **源健康 SLA**：`tools/source_health.py` → `reports/health/source-health-YYYY-MM-DD.{md,json}`（6h 停滞/24h 零产出/暂停原因）
+- [x] **简报缺口提示**：`daily_brief.py` §六 增加「近 72h 数据缺口」行，区分「没开机」与「链路故障」
+- [x] **测试**：新增 3 个 gap_monitor 单测，全量 **286 passed**
+- [x] **载体评估**：`analysis/w2-runtime-options-2026-12-07.md` —— 推荐「云端采集 + 本地快照」，附 30 分钟试点步骤
+- [ ] **云端试点**（待批准）：`/home/ubuntu/kaiyang-v2`，8722 本机监听，不碰旧实例
+- [ ] **远程告警**（受阻）：dsh-email 未配置、QQ NapCat 未装 → 目前只有本地告警
