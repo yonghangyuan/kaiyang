@@ -43,6 +43,11 @@ INTEL_TYPES = ("conflict", "military", "disaster", "political",
 _SRC = ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
+
+try:  # W2: 数据缺口监控（模块缺失时简报仍可生成）
+    from kaiyang.pipeline.gap_monitor import recent_gaps as _recent_gaps
+except Exception:  # pragma: no cover
+    _recent_gaps = None
 try:
     from kaiyang.pipeline.event_classifier import classify_event as _rule_classify
 except Exception:  # 独立脚本兜底：没装源码也能出简报
@@ -394,6 +399,23 @@ def build(hours: int, top: int) -> tuple[str, dict]:
     add(f"- 待审批 {pending} 条 · 事件总计 {events_total} 个 · 调查报告 {report_count} 份")
     add(f"- 实时快讯 {flash_24h} 条 / 24h（live_text 源）")
     add(f"- 库: {db_mb:.1f} MB · WAL: {wal_mb:.1f} MB")
+    # W2: 数据缺口可视化（机器关机/休眠导致的时间轴断档）
+    if _recent_gaps is not None:
+        try:
+            _gaps = _recent_gaps(ROOT / "reports" / "gaps.jsonl", hours=72)
+        except Exception:
+            _gaps = []
+        if _gaps:
+            _last = _gaps[-1]
+            def _gap_ts(v):
+                try:
+                    return datetime.fromisoformat(str(v)).astimezone(CST).strftime("%m-%d %H:%M")
+                except (ValueError, TypeError):
+                    return str(v)[:16]
+            add(f"- ⚠ 数据缺口（近72h）: {len(_gaps)} 段，最近 {_gap_ts(_last.get('start'))} → "
+                f"{_gap_ts(_last.get('end'))}（{_last.get('hours')}h）")
+        else:
+            add("- 数据缺口（近72h）: 无")
     add(f"- LLM: {llm_text}")
     add("")
 
