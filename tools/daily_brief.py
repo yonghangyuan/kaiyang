@@ -48,6 +48,13 @@ try:  # W2: 数据缺口监控（模块缺失时简报仍可生成）
     from kaiyang.pipeline.gap_monitor import recent_gaps as _recent_gaps
 except Exception:  # pragma: no cover
     _recent_gaps = None
+
+try:  # W2: 失败告警（近 24h）
+    from kaiyang.pipeline.alerting import recent_alerts as _recent_alerts
+    from kaiyang.pipeline.alerting import worst_severity as _worst_severity
+except Exception:  # pragma: no cover
+    _recent_alerts = None
+    _worst_severity = None
 try:
     from kaiyang.pipeline.event_classifier import classify_event as _rule_classify
 except Exception:  # 独立脚本兜底：没装源码也能出简报
@@ -416,6 +423,17 @@ def build(hours: int, top: int) -> tuple[str, dict]:
                 f"{_gap_ts(_last.get('end'))}（{_last.get('hours')}h）")
         else:
             add("- 数据缺口（近72h）: 无")
+    if _recent_alerts is not None:
+        try:
+            _alerts = _recent_alerts(ROOT / "reports" / "alerts.jsonl", hours=24)
+        except Exception:
+            _alerts = []
+        if _alerts:
+            _worst = _worst_severity(_alerts) if _worst_severity else "warn"
+            add(f"- ⚠ 告警（近24h）: {len(_alerts)} 条，最高 {_worst}"
+                f"（明细 reports/alerts.jsonl）")
+        else:
+            add("- 告警（近24h）: 无")
     add(f"- LLM: {llm_text}")
     add("")
 

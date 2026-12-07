@@ -50,3 +50,7 @@ if ($now.Hour -ge 7 -and -not (Test-Path $todayBrief)) {
   Write-Output "today brief missing, catch-up run"
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "F:\kaiyang\tools\kaiyang_brief.ps1"
 }
+
+# W2: 失败告警扫描（Watchdog 每小时调用；成败不阻塞）
+& $py "$root\tools\alert_scan.py" 2>&1 | Out-Null
+
