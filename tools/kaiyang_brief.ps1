@@ -46,3 +46,11 @@ if ($LASTEXITCODE -ne 0) {
 if ((Get-Date).DayOfWeek -eq 'Monday') {
   & $py "$root\tools\weekly_report.py" 2>&1 | Out-File -Append -Encoding utf8 $log
 }
+
+# 5) W4 复盘/审计: 每月1日复盘、每周一审计流水
+if ((Get-Date).Day -eq 1) {
+  & $py "$root\tools\retrospective.py" 2>&1 | Out-File -Append -Encoding utf8 $log
+}
+if ((Get-Date).DayOfWeek -eq 'Monday') {
+  & $py "$root\tools\audit_report.py" 2>&1 | Out-File -Append -Encoding utf8 $log
+}
