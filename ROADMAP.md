@@ -162,3 +162,15 @@
 - [x] **失败告警（本地）**：`pipeline/alerting.py` + `tools/alert_scan.py`，四类告警（服务/停滞/断档/简报缺失），简报与 watchdog 已接入
 - [ ] **远程告警**（受阻）：dsh-email 未配置、QQ NapCat 未装
 - [ ] **云端转正**：本地每日拉云端简报 + 增量合并方案 + 鉴权，待下一轮
+
+---
+
+## W3 执行记录 — 2026-12-07（第一刀）
+
+- [x] **专题指标**：`pipeline/topic_metrics.py` —— 霍尔木兹提及、里亚尔提及、油轮触雷/爆炸事件、美军基地类事件、事件链节点/关系分布、待批积压；拿不到的指标显式标 unavailable
+- [x] **指标看板**：`tools/topic_dashboard.py` → `reports/topics/mei-yi-YYYY-MM-DD.{md,json}`（实测：24h 786 条 / 霍尔木兹 24h 3、7d 23 / 链 71 节点 / 24h 新增 16 节点 / 2 条阈值告警）
+- [x] **事件链因果图**：`tools/chain_graph.py` → `reports/topics/mei-yi-chain.md`（Mermaid，最近 10 节点按 cause/trigger/core/consequence/response 分组）
+- [x] **阈值规则**：油轮事件 ≥3、基地类事件 ≥2、待批 ≥10、链 24h 新增 ≥3 → 告警对象（`evaluate_thresholds`）
+- [x] **测试**：2 个 topic_metrics 单测（最小 schema）
+- [ ] **周报自动生成**（下一刀）
+- [ ] **阈值告警接入 alert_scan / 定时生成看板**（下一刀）
