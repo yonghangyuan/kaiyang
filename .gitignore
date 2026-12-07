@@ -34,3 +34,15 @@ tools/*.png
 
 # 本地小模型权重（bge-small-zh 等，不进仓库）
 models/
+
+# W2-W4 生成产物（每日/每周刷新，可由库重算，不入库）
+reports/gaps.jsonl
+reports/alerts.jsonl
+reports/health/
+reports/topics/
+reports/weekly/
+reports/audit/
+reports/retro/
+reports/briefs/cloud/
+reports/cloud-sources.json
+reports/*.tar
