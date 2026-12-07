@@ -30,10 +30,10 @@ ALERTS = ROOT / "reports" / "alerts.jsonl"
 HEALTH_URL = "http://127.0.0.1:8721/health?quick=1"
 
 
-def _service_ok() -> bool:
+def _service_ok(port: int = 8721) -> bool:
     try:
         import httpx
-        r = httpx.get(HEALTH_URL, timeout=5)
+        r = httpx.get(f"http://127.0.0.1:{port}/health?quick=1", timeout=5)
         return r.status_code == 200
     except Exception:
         return False
@@ -43,9 +43,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="开阳失败告警扫描")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--port", type=int, default=8721, help="服务端口（云端 v2 用 8722）")
     args = ap.parse_args()
 
-    ok = _service_ok()
+    ok = _service_ok(args.port)
     alerts = scan(DB, BRIEFS, service_ok=ok)
     added = record_alerts(alerts, ALERTS)
     payload = {
