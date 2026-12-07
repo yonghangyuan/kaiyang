@@ -179,3 +179,14 @@
 - [x] **阈值告警接入**：`alert_scan.py` 合并美伊专题阈值（油轮≥3/基地类≥2/待批≥10/链 24h≥3）；实测 2 条新告警
 - [x] **每日产物调度**：`kaiyang_brief.ps1` 现在每天生成专题看板 + 因果图，周一生成周报（实测 34s 全流程）
 - [x] **产物**：`reports/topics/`（看板、因果图）、`reports/weekly/2026-W50.{md,json}`（6698 条/565 事件/5 段缺口）
+
+---
+
+## W4 执行记录 — 2026-12-07（第一刀）
+
+- [x] **本地分类接入生产**：`classify_local` 选择逻辑改为"直接跳过已标注"（`raw_data NOT LIKE local/ai`），每日批从 300 → **1500**；实测一次补 1,434 条（local 6,864 → **8,298**）
+- [x] **城市级地理编码**：新增 `pipeline/city_gazetteer.py`（~150 个城市/海峡，中英文别名），`auto_geocode` 在"中国地名 → 国家"之间插入城市/海峡层，并写 `raw_data.geo.precision`；历史回填 `tools/backfill_city_geo.py` 实测 **2,298 条**升到城市级
+- [x] **taxonomy 修正**：生产安全事故（烟花爆竹/化工厂/厂房/瓦斯/矿井）优先判 `disaster`，不再被"爆炸"抢成 conflict；新增 4 个回归测试
+- [x] **审计流水**：`tools/audit_report.py` → `reports/audit/YYYY-MM.md`（55 决定 / 46 入链 / 3 待批，可逐条回溯）
+- [ ] **复盘报告模板**（下一刀）
+- [ ] **远程告警**（邮箱/OAuth 未配，仍受阻）

@@ -19,6 +19,7 @@ from sqlalchemy import select
 from ..db import async_session
 from ..models import IntelItem
 from .china_places import find_china_place
+from .city_gazetteer import find_place
 from .country_coords import find_country
 
 # 国家表里过于宽泛的键——有更具体匹配时不应抢先
@@ -48,6 +49,21 @@ async def geocode_pending_items(limit: int = 200) -> int:
     return geocoded
 
 
+def _apply_place(item: IntelItem, found: tuple) -> bool:
+    """写入城市/海峡级坐标，并在 raw_data 记录精度来源。"""
+    name, lat, lng, iso, kind = found
+    item.lat = lat
+    item.lng = lng
+    item.country_code = iso
+    try:
+        raw = dict(item.raw_data or {})
+        raw["geo"] = {"name": name, "precision": kind}
+        item.raw_data = raw
+    except (TypeError, ValueError):
+        pass
+    return True
+
+
 def _geocode(item: IntelItem) -> bool:
     """单条标注(就地改属性, 调用方负责 commit)。"""
     text = (item.title or "")
@@ -61,7 +77,12 @@ def _geocode(item: IntelItem) -> bool:
         item.country_code = iso
         return True
 
-    # 2) 国家表——"中国"宽键不抢(留给省市县层); 其他国家正常
+    # 2) 城市/海峡 gazetteer（W4：把精度从国家级提升到城市/航道级）
+    place = find_place(text)
+    if place:
+        return _apply_place(item, place)
+
+    # 3) 国家表——"中国"宽键不抢(留给省市县层); 其他国家正常
     match = find_country(text)
     if match:
         name, lat, lng, iso = match
@@ -92,6 +113,9 @@ async def geocode_item(item: IntelItem) -> bool:
         item.lng = lng
         item.country_code = iso
         return True
+    place = find_place(text_body)
+    if place:
+        return _apply_place(item, place)
     match = find_country(text_body)
     if match:
         name, lat, lng, iso = match

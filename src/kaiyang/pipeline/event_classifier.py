@@ -180,6 +180,11 @@ def classify_event(title: str, content: str = "") -> str:
     title_low = (title or "").lower()
     if "earthquake" in title_low or "地震" in (title or ""):
         return "disaster"
+    # 2026-12-07: 生产安全事故优先判灾害——"烟花爆竹厂爆炸"含"爆炸"会被
+    # conflict 抢走；这类标题的暴力主体是事故而非武装冲突。
+    for kw in ("烟花爆竹", "化工厂", "厂房爆炸", "车间爆炸", "瓦斯爆炸", "矿井", "生产安全事故"):
+        if kw in (title or ""):
+            return "disaster"
     scores = classify_scores(title, content)
     best = max(scores.values()) if scores else 0
     if best <= 0:

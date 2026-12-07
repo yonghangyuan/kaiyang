@@ -19,7 +19,7 @@ for ($i = 0; $i -lt 12; $i++) {
 
 # 1) 主题标签：本地小模型（bge-small-zh，0 token、~1ms/条）替代 DeepSeek 逐条分类。
 #    DeepSeek 只留给低置信兜底（当前暂停，需要时再开 classify_items.py）。
-& $py "$root\tools\classify_local.py" --items 300 --apply 2>&1 | Out-File -Append -Encoding utf8 $log
+& $py "$root\tools\classify_local.py" --items 1500 --apply 2>&1 | Out-File -Append -Encoding utf8 $log
 
 # 2) 出简报；用 python 校验今天文件是否存在（PS 的 $xxx.md 插值在 5.1 下出过 null 坑），没产出就重试一次
 & $py "$root\tools\daily_brief.py" --hours 24 2>&1 | Out-File -Append -Encoding utf8 $log

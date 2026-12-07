@@ -415,6 +415,8 @@ def classify_items(con: sqlite3.Connection, protos: dict[str, list[list[float]]]
     """
     rows = con.execute(
         "select id, title, content, raw_data from intel_items "
+        "where (raw_data is null or (raw_data not like '%local_classification%' "
+        "and raw_data not like '%ai_classification%')) "
         "order by published_at desc limit ?", (limit,)
     ).fetchall()
     todo = []
